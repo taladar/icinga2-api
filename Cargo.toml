@@ -43,7 +43,7 @@ enumoid = { version = "0.5.0", optional = true }
 fs-err = { version = "3.3.2", package = "fs-err" }
 futures = { version = "0.3.34", optional = true }
 reqwest = { version = "0.13.5", features = ["json"] }
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157" }
 serde_path_to_error = { version = "0.1.20" }
 serde_repr = { version = "0.1.21" }
