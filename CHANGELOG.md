@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6 - 2026-12-10 10:47:59Z
+
+### 🐛 Bug Fixes
+
+- *(event_stream)* Decode numeric state of acknowledgement events
+
 ## 0.5.5 - 2026-12-09 09:22:25Z
 
 ### ⚙️ Miscellaneous Tasks
