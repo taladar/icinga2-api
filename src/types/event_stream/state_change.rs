@@ -6,13 +6,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use thiserror::Error;
-
 use crate::serde::{deserialize_icinga_timestamp, serialize_icinga_timestamp};
 use crate::types::common::check_result::IcingaCheckResult;
 use crate::types::enums::host_or_service_state::IcingaHostOrServiceState;
-use crate::types::enums::host_state::IcingaHostState;
-use crate::types::enums::service_state::IcingaServiceState;
+pub use crate::types::enums::host_or_service_state::NumericToHostOrServiceStateError;
 use crate::types::enums::state_type::IcingaStateType;
 use crate::types::names::{IcingaHostName, IcingaServiceName};
 
@@ -45,38 +42,11 @@ pub struct IcingaEventStateChange {
     pub acknowledgement: bool,
 }
 
-/// error for the conversion from a numeric value to a host or service state
-#[derive(Debug, Clone, Error)]
-pub enum NumericToHostOrServiceStateError {
-    /// the numeric value has no known meaning as a host state
-    #[error("unknown numeric value to interpret as host state: {0}")]
-    UnknownNumericHostState(u64),
-    /// the numeric value has no known meaning as a service state
-    #[error("unknown numeric value to interpret as service state: {0}")]
-    UnknownNumericServiceState(u64),
-}
-
 impl TryFrom<IcingaEventStateChangeNumericState> for IcingaEventStateChange {
     type Error = NumericToHostOrServiceStateError;
 
     fn try_from(value: IcingaEventStateChangeNumericState) -> Result<Self, Self::Error> {
-        let state = match (value.state, &value.service) {
-            (0, None) => IcingaHostOrServiceState::Host(IcingaHostState::Up),
-            (1, None) => IcingaHostOrServiceState::Host(IcingaHostState::Down),
-            (2, None) => IcingaHostOrServiceState::Host(IcingaHostState::Unreachable),
-            (n, None) => {
-                return Err(NumericToHostOrServiceStateError::UnknownNumericHostState(n));
-            }
-            (0, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Ok),
-            (1, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Warning),
-            (2, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Critical),
-            (3, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Unknown),
-            (4, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Unreachable),
-            (99, Some(_)) => IcingaHostOrServiceState::Service(IcingaServiceState::Pending),
-            (n, Some(_)) => {
-                return Err(NumericToHostOrServiceStateError::UnknownNumericServiceState(n));
-            }
-        };
+        let state = IcingaHostOrServiceState::from_numeric(value.state, value.service.is_some())?;
         Ok(Self {
             timestamp: value.timestamp,
             host: value.host,
@@ -118,26 +88,11 @@ pub struct IcingaEventStateChangeNumericState {
 
 impl From<IcingaEventStateChange> for IcingaEventStateChangeNumericState {
     fn from(value: IcingaEventStateChange) -> Self {
-        #[expect(
-            clippy::match_same_arms,
-            reason = "host and service states with the same numeric value are kept as separate arms because they represent semantically different states in Icinga"
-        )]
-        let state = match value.state {
-            IcingaHostOrServiceState::Host(IcingaHostState::Up) => 0,
-            IcingaHostOrServiceState::Host(IcingaHostState::Down) => 1,
-            IcingaHostOrServiceState::Host(IcingaHostState::Unreachable) => 2,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Ok) => 0,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Warning) => 1,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Critical) => 2,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Unknown) => 3,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Unreachable) => 4,
-            IcingaHostOrServiceState::Service(IcingaServiceState::Pending) => 99,
-        };
         Self {
             timestamp: value.timestamp,
             host: value.host,
             service: value.service,
-            state,
+            state: value.state.to_numeric(),
             state_type: value.state_type,
             check_result: value.check_result,
             downtime_depth: value.downtime_depth,
