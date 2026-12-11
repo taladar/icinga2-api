@@ -418,10 +418,24 @@ impl Icinga2InstanceFile {
     pub fn connect_blocking(
         &self,
     ) -> Result<crate::api::blocking::Icinga2, Icinga2InstanceFileError> {
-        Ok(crate::api::blocking::Icinga2::from_parts(
+        self.connect_blocking_with_timeouts(crate::config::Icinga2Timeouts::default())
+    }
+
+    /// like [`Self::connect_blocking`] but with HTTP client timeouts
+    ///
+    /// # Errors
+    ///
+    /// fails if the auth can not be resolved or the client can not be built
+    #[cfg(feature = "blocking")]
+    pub fn connect_blocking_with_timeouts(
+        &self,
+        timeouts: crate::config::Icinga2Timeouts,
+    ) -> Result<crate::api::blocking::Icinga2, Icinga2InstanceFileError> {
+        Ok(crate::api::blocking::Icinga2::from_parts_with_timeouts(
             &self.url,
             self.ca_certificate.as_deref(),
             self.resolve_auth()?,
+            timeouts,
         )?)
     }
 
@@ -436,11 +450,30 @@ impl Icinga2InstanceFile {
         &self,
         timeout: Option<std::time::Duration>,
     ) -> Result<crate::api::async_client::Icinga2Async, Icinga2InstanceFileError> {
-        Ok(crate::api::async_client::Icinga2Async::from_parts(
-            &self.url,
-            self.ca_certificate.as_deref(),
-            self.resolve_auth_async(timeout).await?,
-        )?)
+        self.connect_async_with_timeouts(timeout, crate::config::Icinga2Timeouts::default())
+            .await
+    }
+
+    /// like [`Self::connect_async`] but with HTTP client timeouts; `timeout`
+    /// is still the timeout for the password command
+    ///
+    /// # Errors
+    ///
+    /// fails if the auth can not be resolved or the client can not be built
+    #[cfg(feature = "async")]
+    pub async fn connect_async_with_timeouts(
+        &self,
+        timeout: Option<std::time::Duration>,
+        timeouts: crate::config::Icinga2Timeouts,
+    ) -> Result<crate::api::async_client::Icinga2Async, Icinga2InstanceFileError> {
+        Ok(
+            crate::api::async_client::Icinga2Async::from_parts_with_timeouts(
+                &self.url,
+                self.ca_certificate.as_deref(),
+                self.resolve_auth_async(timeout).await?,
+                timeouts,
+            )?,
+        )
     }
 }
 

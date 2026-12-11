@@ -101,6 +101,22 @@ impl std::fmt::Debug for Icinga2Auth {
     }
 }
 
+/// optional timeouts for the HTTP client, used with `from_parts_with_timeouts`
+/// on the clients
+///
+/// the default sets neither timeout, so the behaviour of the underlying
+/// reqwest client applies
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Icinga2Timeouts {
+    /// the timeout for establishing the TCP connection (including TLS)
+    pub connect: Option<std::time::Duration>,
+    /// the timeout for a whole REST API request, from connecting until the
+    /// response body is read
+    ///
+    /// it is not applied to the long-polling event stream
+    pub request: Option<std::time::Duration>,
+}
+
 /// builds the settings shared by the async and blocking clients
 ///
 /// # Errors

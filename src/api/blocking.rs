@@ -5,7 +5,7 @@ use std::{path::Path, str::from_utf8};
 use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
-    config::{Icinga2Auth, Icinga2Instance},
+    config::{Icinga2Auth, Icinga2Instance, Icinga2Timeouts},
     types::rest::{RestApiEndpoint, RestApiResponse},
 };
 
@@ -55,6 +55,23 @@ impl Icinga2 {
         ca_certificate: Option<&Path>,
         auth: Icinga2Auth,
     ) -> Result<Self, crate::error::Error> {
+        Self::from_parts_with_timeouts(url, ca_certificate, auth, Icinga2Timeouts::default())
+    }
+
+    /// like [`Self::from_parts`] but with a connect and/or request timeout
+    ///
+    /// without a request timeout the default of the reqwest blocking client
+    /// (30 seconds) applies
+    ///
+    /// # Errors
+    /// this fails if the CA certificate file can not be found or parsed,
+    /// the client certificate can not be parsed or the URL can not be parsed
+    pub fn from_parts_with_timeouts(
+        url: &str,
+        ca_certificate: Option<&Path>,
+        auth: Icinga2Auth,
+        timeouts: Icinga2Timeouts,
+    ) -> Result<Self, crate::error::Error> {
         let parts = crate::config::client_parts(url, ca_certificate, &auth)?;
         let client_builder = reqwest::blocking::ClientBuilder::new()
             .user_agent(concat!(
@@ -63,6 +80,16 @@ impl Icinga2 {
                 env!("CARGO_PKG_VERSION")
             ))
             .default_headers(parts.headers);
+        let client_builder = if let Some(connect_timeout) = timeouts.connect {
+            client_builder.connect_timeout(connect_timeout)
+        } else {
+            client_builder
+        };
+        let client_builder = if let Some(request_timeout) = timeouts.request {
+            client_builder.timeout(request_timeout)
+        } else {
+            client_builder
+        };
         let client_builder = if let Some(ca_cert) = parts.ca_certificate {
             client_builder.tls_certs_only([ca_cert])
         } else {
