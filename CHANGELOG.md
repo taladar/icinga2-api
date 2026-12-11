@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.7 - 2026-12-11 09:49:03Z
+
+### 🚀 Features
+
+- *(client)* Optional connect and request timeouts
+
 ## 0.5.6 - 2026-12-10 10:47:59Z
 
 ### 🐛 Bug Fixes
