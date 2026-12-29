@@ -31,6 +31,8 @@ pub struct Icinga2Async {
     auth: Icinga2Auth,
     /// the timeout for REST API requests (not for the event stream)
     request_timeout: Option<std::time::Duration>,
+    /// supplies additional headers for every request
+    request_headers: Option<super::RequestHeaders>,
 }
 
 impl Icinga2Async {
@@ -115,7 +117,20 @@ impl Icinga2Async {
             username: auth.username().to_owned(),
             auth,
             request_timeout: timeouts.request,
+            request_headers: None,
         })
+    }
+
+    /// Sets a function that supplies additional headers for all future requests
+    ///
+    /// It is called right before each request is sent, in the task that sends
+    /// it, e.g. for a `traceparent` header with the current span. Its headers
+    /// replace headers of the same name set by this crate.
+    pub fn set_request_headers(
+        &mut self,
+        request_headers: impl Fn() -> reqwest::header::HeaderMap + Send + Sync + 'static,
+    ) {
+        self.request_headers = Some(super::RequestHeaders(std::sync::Arc::new(request_headers)));
     }
 
     /// adds the basic auth header to a request if we use basic auth
@@ -179,6 +194,9 @@ impl Icinga2Async {
         if let Some(request_body) = request_body {
             tracing::trace!("Request body:\n{:#?}", request_body);
             req = req.json(&request_body);
+        }
+        if let Some(super::RequestHeaders(ref request_headers)) = self.request_headers {
+            req = req.headers(request_headers());
         }
         let result = req.send().await;
         if let Err(ref e) = result {
@@ -283,6 +301,9 @@ impl Icinga2Async {
         if let Some(request_body) = request_body {
             tracing::trace!("Request body:\n{:#?}", request_body);
             req = req.json(&request_body);
+        }
+        if let Some(super::RequestHeaders(ref request_headers)) = self.request_headers {
+            req = req.headers(request_headers());
         }
         let result = req.send().await;
         if let Err(ref e) = result {

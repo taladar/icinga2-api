@@ -20,6 +20,8 @@ pub struct Icinga2 {
     pub username: String,
     /// how to authenticate
     auth: Icinga2Auth,
+    /// supplies additional headers for every request
+    request_headers: Option<super::RequestHeaders>,
 }
 
 impl Icinga2 {
@@ -108,7 +110,20 @@ impl Icinga2 {
             url: parts.url,
             username: auth.username().to_owned(),
             auth,
+            request_headers: None,
         })
+    }
+
+    /// Sets a function that supplies additional headers for all future requests
+    ///
+    /// It is called right before each request is sent, in the thread that sends
+    /// it, e.g. for a `traceparent` header with the current span. Its headers
+    /// replace headers of the same name set by this crate.
+    pub fn set_request_headers(
+        &mut self,
+        request_headers: impl Fn() -> reqwest::header::HeaderMap + Send + Sync + 'static,
+    ) {
+        self.request_headers = Some(super::RequestHeaders(std::sync::Arc::new(request_headers)));
     }
 
     /// adds the basic auth header to a request if we use basic auth
@@ -168,6 +183,9 @@ impl Icinga2 {
         if let Some(request_body) = request_body {
             tracing::trace!("Request body:\n{:#?}", request_body);
             req = req.json(&request_body);
+        }
+        if let Some(super::RequestHeaders(ref request_headers)) = self.request_headers {
+            req = req.headers(request_headers());
         }
         let result = req.send();
         if let Err(ref e) = result {
