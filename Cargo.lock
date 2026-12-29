@@ -621,7 +621,7 @@ dependencies = [
 
 [[package]]
 name = "icinga2-api"
-version = "0.5.8"
+version = "0.5.9"
 dependencies = [
  "derive_builder",
  "derive_more",
