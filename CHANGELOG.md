@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30 13:08:39Z
+
+### 🐛 Bug Fixes
+
+- *(types)* [**breaking**] Allow functions as command argument values
+
+### ⚙️ Miscellaneous Tasks
+
+- *(dependencies)* Update dependencies
+
 ## 0.5.9 - 2026-12-29 13:33:24Z
 
 ### 🚀 Features
