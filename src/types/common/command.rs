@@ -79,6 +79,16 @@ pub enum IcingaArgumentCondition {
     Function(IcingaFunction),
 }
 
+/// value in command argument description
+#[derive(Debug, Clone, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum IcingaArgumentValue {
+    /// a string value, possibly containing macros
+    String(String),
+    /// a function calculating the value
+    Function(IcingaFunction),
+}
+
 /// the description of a single command argument
 #[derive(Debug, Clone, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -92,7 +102,7 @@ pub enum IcingaCommandArgumentDescription {
         /// the description of this argument
         description: Option<String>,
         /// the default value for this argument
-        value: Option<String>,
+        value: Option<IcingaArgumentValue>,
         /// name of an argument to set
         key: Option<String>,
         /// should the key be skipped
@@ -108,4 +118,54 @@ pub enum IcingaCommandArgumentDescription {
         /// separator for multiple values
         separator: Option<String>,
     },
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use crate::types::enums::object_type::IcingaObjectType;
+    use pretty_assertions::assert_eq;
+    use std::error::Error;
+
+    /// parses an argument description with the given JSON as its value and
+    /// returns the parsed value
+    fn parse_value(
+        value: &serde_json::Value,
+    ) -> Result<Option<IcingaArgumentValue>, Box<dyn Error>> {
+        let description = serde_json::from_value(serde_json::json!({ "value": value }))?;
+        match description {
+            IcingaCommandArgumentDescription::FullDescription { value, .. } => Ok(value),
+            other => Err(format!("not a full description: {other:?}").into()),
+        }
+    }
+
+    #[test]
+    fn argument_value_can_be_a_string() -> Result<(), Box<dyn Error>> {
+        assert_eq!(
+            parse_value(&serde_json::json!("$host$"))?,
+            Some(IcingaArgumentValue::String("$host$".to_string()))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn argument_value_can_be_a_function() -> Result<(), Box<dyn Error>> {
+        assert_eq!(
+            parse_value(&serde_json::json!({
+                "arguments": [],
+                "deprecated": false,
+                "name": "<anonymous>",
+                "side_effect_free": false,
+                "type": "Function"
+            }))?,
+            Some(IcingaArgumentValue::Function(IcingaFunction {
+                arguments: vec![],
+                deprecated: false,
+                name: "<anonymous>".to_string(),
+                side_effect_free: false,
+                object_type: IcingaObjectType::Function,
+            }))
+        );
+        Ok(())
+    }
 }
